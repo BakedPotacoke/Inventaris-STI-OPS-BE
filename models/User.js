@@ -8,7 +8,7 @@ const User = {
         const safeLimit = Number(limit);
         const safeOffset = (Number(page) - 1) * safeLimit;
 
-        const conditions = [];
+        const conditions = ['deleted_at IS NULL'];
         const params = [];
 
         if (role && role !== 'semua') {
@@ -21,7 +21,7 @@ const User = {
             params.push(term, term);
         }
 
-        const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+        const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
         const ORDER_MAP = {
             terbaru: 'id DESC',
@@ -45,12 +45,15 @@ const User = {
 
         return { rows, total: countRows[0].total };
     },
-    findById: async (id, conn = db) => {
-        const [rows] = await conn.query('SELECT * FROM users WHERE id = ?', [id]);
+    findById: async (id, conn = db, includeDeleted = false) => {
+        const query = includeDeleted
+            ? 'SELECT * FROM users WHERE id = ?'
+            : 'SELECT * FROM users WHERE id = ? AND deleted_at IS NULL';
+        const [rows] = await conn.query(query, [id]);
         return rows[0];
     },
     findByEmail: async (email, conn = db) => {
-        const [rows] = await conn.query('SELECT * FROM users WHERE email = ?', [email]);
+        const [rows] = await conn.query('SELECT * FROM users WHERE email = ? AND deleted_at IS NULL', [email]);
         return rows[0];
     },
     create: async (data, conn = db) => {
@@ -64,13 +67,13 @@ const User = {
         // Jika password ikut dikirim (admin mengganti password pengguna lain), sertakan di query
         if (data.password) {
             const [result] = await conn.query(
-                'UPDATE users SET nama_lengkap = ?, email = ?, role = ?, password = ? WHERE id = ?',
+                'UPDATE users SET nama_lengkap = ?, email = ?, role = ?, password = ? WHERE id = ? AND deleted_at IS NULL',
                 [data.nama_lengkap, data.email, data.role, data.password, id]
             );
             return result.affectedRows;
         }
         const [result] = await conn.query(
-            'UPDATE users SET nama_lengkap = ?, email = ?, role = ? WHERE id = ?',
+            'UPDATE users SET nama_lengkap = ?, email = ?, role = ? WHERE id = ? AND deleted_at IS NULL',
             [data.nama_lengkap, data.email, data.role, id]
         );
         return result.affectedRows;
@@ -79,24 +82,30 @@ const User = {
         // dipakai user untuk update profil sendiri (tanpa ubah role)
         if (data.password) {
             const [result] = await conn.query(
-                'UPDATE users SET nama_lengkap = ?, email = ?, password = ? WHERE id = ?',
+                'UPDATE users SET nama_lengkap = ?, email = ?, password = ? WHERE id = ? AND deleted_at IS NULL',
                 [data.nama_lengkap, data.email, data.password, id]
             );
             return result.affectedRows;
         }
         const [result] = await conn.query(
-            'UPDATE users SET nama_lengkap = ?, email = ? WHERE id = ?',
+            'UPDATE users SET nama_lengkap = ?, email = ? WHERE id = ? AND deleted_at IS NULL',
             [data.nama_lengkap, data.email, id]
         );
         return result.affectedRows;
     },
     delete: async (id, conn = db) => {
-        const [result] = await conn.query('DELETE FROM users WHERE id = ?', [id]);
+        const [result] = await conn.query(
+            `UPDATE users 
+             SET deleted_at = CURRENT_TIMESTAMP,
+                 email = CONCAT('deleted_', id, '_', UNIX_TIMESTAMP(), '_', email)
+             WHERE id = ? AND deleted_at IS NULL`,
+            [id]
+        );
         return result.affectedRows;
     },
     // Total pengguna terdaftar — dipakai untuk KPI card dashboard
     count: async (conn = db) => {
-        const [rows] = await conn.query('SELECT COUNT(*) AS jumlah FROM users');
+        const [rows] = await conn.query('SELECT COUNT(*) AS jumlah FROM users WHERE deleted_at IS NULL');
         return rows[0].jumlah;
     },
 };

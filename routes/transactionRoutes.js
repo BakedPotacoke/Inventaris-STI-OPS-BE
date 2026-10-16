@@ -1,5 +1,5 @@
 import express from 'express';
-import { getAllTransactions, getMyTransactions, getSummary, updateTransactionStatus } from '../controller/transactionController.js';
+import { getAllTransactions, getMyTransactions, getSummary, updateTransactionStatus, processReturn } from '../controller/transactionController.js';
 import { verifyToken } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
@@ -14,6 +14,10 @@ router.get('/summary', verifyToken, getSummary);
 
 // GET /api/transactions — fetch all transaction history (accessible by all authenticated users)
 router.get('/', verifyToken, getAllTransactions);
+
+// POST /api/transactions/:id/return — proses pengembalian langsung oleh admin (tanpa scan QR)
+// body: { kondisi: 'baik' | 'rusak' | 'hilang', keterangan: string }
+router.post('/:id/return', verifyToken, processReturn);
 
 // PATCH /api/transactions/:id/status — update transaction status (admin only, checked in controller)
 // body: { status: 'dipinjam' | 'selesai' }

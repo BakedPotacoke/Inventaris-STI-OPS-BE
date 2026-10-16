@@ -1,4 +1,5 @@
 import User from '../models/User.js';
+import Transaction from '../models/Transaction.js';
 import bcrypt from 'bcryptjs';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination.js'; // 1. Import helper
 
@@ -257,6 +258,12 @@ export const deleteUser = async (req, res) => {
         const existingUser = await User.findById(id);
         if (!existingUser) {
             return res.status(404).json({ message: "Pengguna tidak ditemukan." });
+        }
+
+        // Pastikan pengguna tidak memiliki pinjaman aktif yang belum dikembalikan
+        const activeLoans = await Transaction.getActiveLoansByUser(id);
+        if (activeLoans && activeLoans.length > 0) {
+            return res.status(400).json({ message: "Pengguna masih memiliki barang yang belum dikembalikan." });
         }
 
         const affectedRows = await User.delete(id);

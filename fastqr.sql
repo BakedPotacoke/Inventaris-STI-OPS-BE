@@ -131,21 +131,23 @@ DROP TABLE IF EXISTS `users`;
 CREATE TABLE IF NOT EXISTS `users` (
   `id` int NOT NULL AUTO_INCREMENT,
   `nama_lengkap` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `email` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `password` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `role` enum('admin','pegawai') COLLATE utf8mb4_unicode_ci DEFAULT 'pegawai',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `deleted_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `email` (`email`)
+  UNIQUE KEY `email` (`email`),
+  KEY `idx_deleted_at` (`deleted_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
 -- Dumping data for table `users`
 --
 
-INSERT INTO `users` (`id`, `nama_lengkap`, `email`, `password`, `role`, `created_at`) VALUES
-(4, 'Admin Utama', 'admin@example.com', '$2b$10$mXOq4KHYTa6P1noBg55h4ePYcAWIXbup3sOhK8ve/O/sOzw1B.qH2', 'admin', '2026-07-15 14:00:48'),
-(6, 'Kamal', 'kamaludin@example.com', '$2b$10$YulvOG1DZl.a6G2erS9p7eitVIdkaqbD9Il8EabonJv4vWVIlgy/O', 'pegawai', '2026-07-15 15:32:12');
+INSERT INTO `users` (`id`, `nama_lengkap`, `email`, `password`, `role`, `created_at`, `deleted_at`) VALUES
+(4, 'Admin Utama', 'admin@example.com', '$2b$10$mXOq4KHYTa6P1noBg55h4ePYcAWIXbup3sOhK8ve/O/sOzw1B.qH2', 'admin', '2026-07-15 14:00:48', NULL),
+(6, 'Kamal', 'kamaludin@example.com', '$2b$10$YulvOG1DZl.a6G2erS9p7eitVIdkaqbD9Il8EabonJv4vWVIlgy/O', 'pegawai', '2026-07-15 15:32:12', NULL);
 
 --
 -- Constraints for dumped tables

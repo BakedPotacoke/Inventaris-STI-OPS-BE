@@ -1,5 +1,7 @@
 import Transaction from '../models/Transaction.js';
 import Item from '../models/Item.js';
+import ItemReport from '../models/ItemReport.js';
+import db from '../config/db.js';
 import { parsePagination, buildPaginationMeta } from '../utils/pagination.js';
 
 // GET /api/transactions/summary — ringkasan total, dipinjam, selesai (semua role)
@@ -145,5 +147,94 @@ export const updateTransactionStatus = async (req, res) => {
         return res.status(500).json({
             message: 'Terjadi kesalahan saat memperbarui status transaksi.',
         });
+    }
+};
+
+// POST /api/transactions/:id/return — admin only
+// Pengembalian langsung oleh admin via dashboard tanpa scan QR
+export const processReturn = async (req, res) => {
+    const { id } = req.params;
+    const { kondisi, keterangan } = req.body;
+
+    if (req.user?.role !== 'admin') {
+        return res.status(403).json({ success: false, message: 'Akses ditolak. Hanya admin yang dapat memproses pengembalian ini.' });
+    }
+
+    const VALID_KONDISI = ['baik', 'rusak', 'hilang'];
+    if (!VALID_KONDISI.includes(kondisi)) {
+        return res.status(400).json({ success: false, message: `Kondisi tidak valid. Pilihan: ${VALID_KONDISI.join(', ')}.` });
+    }
+
+    if ((kondisi === 'rusak' || kondisi === 'hilang') && (!keterangan || !keterangan.trim())) {
+        return res.status(400).json({ success: false, message: `Keterangan wajib diisi untuk barang dengan kondisi ${kondisi}.` });
+    }
+
+    const conn = await db.getConnection();
+
+    try {
+        await conn.beginTransaction();
+
+        const tx = await Transaction.findById(id, conn);
+        if (!tx) {
+            await conn.rollback();
+            return res.status(404).json({ success: false, message: 'Transaksi tidak ditemukan.' });
+        }
+
+        if (tx.status_transaksi !== 'dipinjam') {
+            await conn.rollback();
+            return res.status(400).json({ success: false, message: 'Transaksi ini sudah diselesaikan sebelumnya.' });
+        }
+
+        const barang = await Item.findById(tx.item_id, conn);
+        if (!barang) {
+            await conn.rollback();
+            return res.status(404).json({ success: false, message: 'Data barang terkait transaksi tidak ditemukan.' });
+        }
+
+        // 1. Selesaikan transaksi
+        await Transaction.complete(id, conn);
+
+        // 2. Tentukan dan update status barang
+        const itemStatus = kondisi === 'baik' ? 'tersedia' : kondisi;
+        await Item.updateStatus(barang.id, itemStatus, conn);
+
+        // 3. Simpan ke tabel item_reports yang sudah ada
+        const finalKeterangan = keterangan && keterangan.trim()
+            ? keterangan.trim()
+            : (kondisi === 'baik' ? 'Dikembalikan langsung ke admin dalam kondisi baik.' : null);
+
+        await ItemReport.create({
+            item_id: barang.id,
+            user_id: tx.user_id,
+            transaction_id: tx.id,
+            jenis_laporan: kondisi,
+            keterangan: finalKeterangan,
+            foto_url: null,
+            cloudinary_public_id: null,
+        }, conn);
+
+        await conn.commit();
+
+        const updatedTx = await Transaction.findById(id);
+
+        return res.status(200).json({
+            success: true,
+            message: `Pengembalian "${barang.nama_barang}" berhasil diproses (Kondisi: ${kondisi}).`,
+            data: {
+                transaction: updatedTx,
+                item_status: itemStatus,
+                kondisi,
+            },
+        });
+    } catch (error) {
+        await conn.rollback();
+        console.error('processReturn error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Terjadi kesalahan pada server saat memproses pengembalian.',
+            error: error.message,
+        });
+    } finally {
+        conn.release();
     }
 };

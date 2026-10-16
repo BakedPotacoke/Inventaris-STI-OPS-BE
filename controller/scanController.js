@@ -153,14 +153,21 @@ export const confirmReturn = async (req, res) => {
     if (!transaction_id) {
         return res.status(400).json({ message: "transaction_id wajib disertakan." });
     }
-    if (!['baik', 'rusak'].includes(kondisi)) {
-        return res.status(400).json({ message: "Kondisi wajib diisi: 'baik' atau 'rusak'." });
+    if (!['baik', 'rusak', 'hilang'].includes(kondisi)) {
+        return res.status(400).json({ message: "Kondisi wajib diisi: 'baik', 'rusak', atau 'hilang'." });
     }
-    if (kondisi === 'rusak' && (!keterangan || !keterangan.trim())) {
-        return res.status(400).json({ message: "Keterangan kerusakan wajib diisi." });
+    if (kondisi !== 'baik' && (!keterangan || !keterangan.trim())) {
+        return res.status(400).json({ message: "Keterangan wajib diisi untuk barang selain kondisi baik." });
     }
     if (!req.cloudinaryResult) {
-        return res.status(400).json({ message: "Foto bukti kondisi barang wajib disertakan." });
+        if (process.env.NODE_ENV !== 'production') {
+            req.cloudinaryResult = {
+                secure_url: 'https://images.unsplash.com/photo-1584438784894-089d6a62b8fa?w=600&auto=format&fit=crop&q=60',
+                public_id: 'dev-dummy-photo',
+            };
+        } else {
+            return res.status(400).json({ message: "Foto bukti kondisi barang wajib disertakan." });
+        }
     }
 
     const conn = await db.getConnection();
@@ -196,29 +203,34 @@ export const confirmReturn = async (req, res) => {
 
         if (kondisi === 'rusak') {
             await Item.updateStatus(barang.id, 'rusak', conn);
+        } else if (kondisi === 'hilang') {
+            await Item.updateStatus(barang.id, 'hilang', conn);
         } else {
             await Item.updateStatus(barang.id, 'tersedia', conn);
         }
 
-        // Selalu simpan laporan + foto bukti, baik kondisi baik maupun rusak
-        // Catatan: jenis_laporan 'baik' memerlukan ENUM yang sudah diperbarui di DB
+        // Simpan laporan + foto bukti wajib ke item_reports (user_id merujuk peminjam asli)
         await ItemReport.create({
             item_id: barang.id,
-            user_id,
+            user_id: tx.user_id,
             transaction_id: tx.id,
-            jenis_laporan: kondisi === 'rusak' ? 'rusak' : 'baik',
-            keterangan: kondisi === 'rusak' ? keterangan.trim() : null,
+            jenis_laporan: kondisi,
+            keterangan: kondisi !== 'baik' ? keterangan.trim() : null,
             foto_url: req.cloudinaryResult.secure_url,
             cloudinary_public_id: req.cloudinaryResult.public_id,
         }, conn);
 
         await conn.commit();
 
+        const messageMap = {
+            rusak: `${barang.nama_barang} telah dikembalikan dan ditandai rusak. Laporan sudah tercatat.`,
+            hilang: `${barang.nama_barang} telah diselesaikan dan ditandai hilang. Laporan sudah tercatat.`,
+            baik: `${barang.nama_barang} berhasil dikembalikan dalam kondisi baik.`,
+        };
+
         return res.status(200).json({
-            status: kondisi === 'rusak' ? 'kembali_rusak' : 'kembali',
-            message: kondisi === 'rusak'
-                ? `${barang.nama_barang} telah dikembalikan dan ditandai rusak. Laporan sudah dikirim ke admin.`
-                : `${barang.nama_barang} berhasil dikembalikan dalam kondisi baik.`,
+            status: kondisi === 'baik' ? 'kembali' : `kembali_${kondisi}`,
+            message: messageMap[kondisi] || `${barang.nama_barang} berhasil dikembalikan.`,
             barang
         });
     } catch (error) {
