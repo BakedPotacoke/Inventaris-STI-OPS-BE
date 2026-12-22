@@ -13,10 +13,10 @@ const Item = {
         const [result] = await conn.query('UPDATE items SET status = ? WHERE id = ?', [status, id]);
         return result.affectedRows;
     },
-    // Mendukung pagination (page, limit), filter status & kategori, serta pencarian teks (search).
+    // Mendukung pagination (page, limit) atau all=true (ekspor CSV), filter status & kategori, serta pencarian teks (search).
     // Parameter search mencari di nama_barang atau qr_code.
     // Mengembalikan { rows, total } — total dipakai controller untuk membangun metadata pagination.
-    findAll: async ({ status, kategori, search, sortBy = 'terbaru', page = 1, limit = 10 } = {}, conn = db) => {
+    findAll: async ({ status, kategori, search, sortBy = 'terbaru', page = 1, limit = 10, all = false } = {}, conn = db) => {
         const validStatuses = ['tersedia', 'dipinjam', 'rusak', 'hilang'];
         const useStatusFilter = status && validStatuses.includes(status);
         const useKategoriFilter = kategori && kategori.trim() !== '';
@@ -41,9 +41,6 @@ const Item = {
 
         const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-        const safeLimit = Number(limit);
-        const safeOffset = (Number(page) - 1) * safeLimit;
-
         const ORDER_MAP = {
             terbaru: 'i.id DESC',
             terlama: 'i.id ASC',
@@ -52,7 +49,7 @@ const Item = {
         };
         const orderBy = ORDER_MAP[sortBy] ?? ORDER_MAP.terbaru;
 
-        const dataQuery = `
+        const baseQuery = `
             SELECT 
                 i.*, 
                 t.waktu_pinjam,
@@ -62,15 +59,23 @@ const Item = {
             LEFT JOIN users u ON t.user_id = u.id
             ${whereClause}
             ORDER BY ${orderBy}
-            LIMIT ? OFFSET ?
         `;
         // Count tidak perlu ikut JOIN karena filter (status, kategori, search) hanya menyentuh tabel items.
         const countQuery = `SELECT COUNT(*) AS total FROM items i ${whereClause}`;
 
-        const [rows] = await conn.query(dataQuery, [...params, safeLimit, safeOffset]);
         const [countRows] = await conn.query(countQuery, params);
+        const total = Number(countRows[0].total) || 0;
 
-        return { rows, total: Number(countRows[0].total) || 0 };
+        if (all) {
+            const [rows] = await conn.query(baseQuery, params);
+            return { rows, total };
+        }
+
+        const safeLimit = Number(limit);
+        const safeOffset = (Number(page) - 1) * safeLimit;
+        const [rows] = await conn.query(`${baseQuery} LIMIT ? OFFSET ?`, [...params, safeLimit, safeOffset]);
+
+        return { rows, total };
     },
     // Daftar kategori unik untuk dropdown/chip filter di frontend
     getKategoriList: async (conn = db) => {

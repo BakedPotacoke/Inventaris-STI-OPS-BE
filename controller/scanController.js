@@ -41,7 +41,7 @@ export const handleScan = async (req, res) => {
 
 
         // 1. Cek apakah barang dengan qr_code tersebut terdaftar
-        const barang = await Item.findByQrCode(qr_code, conn);
+        const barang = await Item.findByQrCode(qr_code.trim(), conn);
 
         if (!barang) {
             await conn.rollback();
@@ -160,14 +160,7 @@ export const confirmReturn = async (req, res) => {
         return res.status(400).json({ message: "Keterangan wajib diisi untuk barang selain kondisi baik." });
     }
     if (!req.cloudinaryResult) {
-        if (process.env.NODE_ENV !== 'production') {
-            req.cloudinaryResult = {
-                secure_url: 'https://images.unsplash.com/photo-1584438784894-089d6a62b8fa?w=600&auto=format&fit=crop&q=60',
-                public_id: 'dev-dummy-photo',
-            };
-        } else {
-            return res.status(400).json({ message: "Foto bukti kondisi barang wajib disertakan." });
-        }
+        return res.status(400).json({ message: "Foto bukti kondisi barang wajib disertakan." });
     }
 
     const conn = await db.getConnection();

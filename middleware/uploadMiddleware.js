@@ -43,8 +43,9 @@ export const processAndUploadImage = async (req, res, next) => {
 
         // ── UUID sebagai nama file unik ──
         // Pisahkan folder Cloudinary: foto laporan/pengembalian vs foto barang inventaris
-        const isReportUpload = req.originalUrl?.includes('confirm-return');
-        const folderPath = isReportUpload ? 'qrfast/reports' : 'qrfast/items';
+        const url = req.originalUrl || '';
+        const isReportUpload = url.includes('confirm-return') || /\/transactions\/[^/]+\/return/.test(url);
+        const folderPath = isReportUpload ? 'inventaris-sti-ops-1/reports' : 'inventaris-sti-ops-1/items';
         const publicId = `${folderPath}/${uuidv4()}`;
 
         // ── Upload ke Cloudinary via stream ──

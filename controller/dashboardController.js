@@ -3,8 +3,13 @@ import Transaction from '../models/Transaction.js';
 import ItemReport from '../models/ItemReport.js';
 import User from '../models/User.js';
 
-// Helper: YYYY-MM-DD string untuk hari ini / N hari lalu
-const toDateStr = (d) => d.toISOString().slice(0, 10);
+// Helper: YYYY-MM-DD string lokal untuk hari ini / N hari lalu
+const toDateStr = (d) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+};
 const defaultDateTo   = () => toDateStr(new Date());
 const defaultDateFrom = () => {
     const d = new Date();

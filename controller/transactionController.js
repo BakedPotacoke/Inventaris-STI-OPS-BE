@@ -169,6 +169,10 @@ export const processReturn = async (req, res) => {
         return res.status(400).json({ success: false, message: `Keterangan wajib diisi untuk barang dengan kondisi ${kondisi}.` });
     }
 
+    if (!req.cloudinaryResult) {
+        return res.status(400).json({ success: false, message: 'Foto bukti kondisi barang wajib disertakan.' });
+    }
+
     const conn = await db.getConnection();
 
     try {
@@ -209,8 +213,8 @@ export const processReturn = async (req, res) => {
             transaction_id: tx.id,
             jenis_laporan: kondisi,
             keterangan: finalKeterangan,
-            foto_url: null,
-            cloudinary_public_id: null,
+            foto_url: req.cloudinaryResult.secure_url,
+            cloudinary_public_id: req.cloudinaryResult.public_id,
         }, conn);
 
         await conn.commit();

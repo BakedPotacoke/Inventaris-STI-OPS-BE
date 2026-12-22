@@ -47,6 +47,22 @@ export const getKategoriList = async (req, res) => {
     }
 };
 
+// GET /api/items/export — ekspor seluruh data inventaris (dengan filter opsional), hanya admin
+export const exportItems = async (req, res) => {
+    try {
+        const { status, kategori, search, sortBy } = req.query;
+        const { rows, total } = await Item.findAll({ status, kategori, search, sortBy, all: true });
+
+        res.status(200).json({
+            data: rows,
+            total,
+        });
+    } catch (error) {
+        console.error('exportItems error:', error);
+        res.status(500).json({ message: 'Terjadi kesalahan pada server saat mengekspor data.' });
+    }
+};
+
 // POST /api/items — hanya admin
 export const createItem = async (req, res) => {
     try {
@@ -302,7 +318,7 @@ export const importItems = async (req, res) => {
             await Promise.all(chunk.map(async (item) => {
                 try {
                     const uploadResult = await cloudinary.uploader.upload(item.rawGambarUrl, {
-                        folder: 'qrfast/items',
+                        folder: 'inventaris-sti-ops-1/items',
                         public_id: uuidv4(),
                         resource_type: 'image',
                         format: 'webp',

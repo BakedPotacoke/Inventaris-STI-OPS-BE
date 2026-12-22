@@ -1,5 +1,5 @@
 import express from 'express';
-import { getAllItems, getKategoriList, createItem, deleteItems, updateItem, reportItem, importItems } from '../controller/itemController.js';
+import { getAllItems, getKategoriList, exportItems, createItem, deleteItems, updateItem, reportItem, importItems } from '../controller/itemController.js';
 import { verifyToken, isAdmin } from '../middleware/authMiddleware.js';
 import upload, { processAndUploadImage } from '../middleware/uploadMiddleware.js';
 
@@ -10,6 +10,9 @@ const router = express.Router();
 // GET /api/items/kategori — daftar kategori unik untuk filter dropdown
 // HARUS didaftarkan sebelum route lain yang memakai path dinamis seperti /:id
 router.get('/kategori', verifyToken, getKategoriList);
+
+// GET /api/items/export — ekspor data barang tanpa pagination, hanya admin
+router.get('/export', verifyToken, isAdmin, exportItems);
 
 // GET /api/items — semua user login bisa akses daftar barang
 router.get('/', verifyToken, getAllItems);

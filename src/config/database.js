@@ -7,8 +7,8 @@ import 'dotenv/config';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Lokasi fastqr.sql relatif terhadap file ini (src/config/database.js -> root repo)
-const SQL_SCHEMA_PATH = path.join(__dirname, '../../fastqr.sql');
+// Lokasi inventaris_sti_ops_1.sql relatif terhadap file ini (src/config/database.js -> root repo)
+const SQL_SCHEMA_PATH = path.join(__dirname, '../../inventaris_sti_ops_1.sql');
 
 // Membangun konfigurasi pool koneksi. Prioritaskan MYSQL_URL (disediakan Railway),
 // fallback ke variabel individual MYSQLHOST/MYSQLUSER/MYSQLPASSWORD/MYSQLDATABASE.
@@ -19,7 +19,7 @@ const buildPoolConfig = () => {
         queueLimit: 0,
         enableKeepAlive: true,
         keepAliveInitialDelay: 10000,
-        // Diperlukan agar bisa menjalankan banyak statement sekaligus dari fastqr.sql
+        // Diperlukan agar bisa menjalankan banyak statement sekaligus dari inventaris_sti_ops_1.sql
         multipleStatements: true,
     };
 
@@ -48,7 +48,7 @@ const buildPoolConfig = () => {
 const pool = mysql.createPool(buildPoolConfig());
 
 /**
- * Menjalankan fastqr.sql terhadap database yang terkonfigurasi.
+ * Menjalankan inventaris_sti_ops_1.sql terhadap database yang terkonfigurasi.
  * Dipanggil sekali saat startup server untuk memastikan seluruh tabel,
  * index, foreign key, dan data awal (termasuk admin user) sudah tersedia.
  */
@@ -61,7 +61,7 @@ export const initializeDatabase = async () => {
 
     const connection = await pool.getConnection();
     try {
-        console.log('🔧 Menjalankan inisialisasi schema database dari fastqr.sql...');
+        console.log('🔧 Menjalankan inisialisasi schema database dari inventaris_sti_ops_1.sql...');
         await connection.query(sql);
         console.log('✅ Schema database berhasil diinisialisasi.');
     } finally {

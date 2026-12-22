@@ -36,7 +36,7 @@ app.use('/api/reports', itemReportRoutes);
 
 // Rute Uji Coba Dasar
 app.get('/', (req, res) => {
-  res.json({ message: "Server Backend FastQR Aktif!" });
+  res.json({ message: "Server Backend Inventaris STI OPS 1 Aktif!" });
 });
 
 // Global Error Handler

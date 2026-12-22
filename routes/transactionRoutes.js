@@ -1,6 +1,7 @@
 import express from 'express';
 import { getAllTransactions, getMyTransactions, getSummary, updateTransactionStatus, processReturn } from '../controller/transactionController.js';
-import { verifyToken } from '../middleware/authMiddleware.js';
+import { verifyToken, isAdmin } from '../middleware/authMiddleware.js';
+import upload, { processAndUploadImage } from '../middleware/uploadMiddleware.js';
 
 const router = express.Router();
 
@@ -12,15 +13,14 @@ router.get('/me', verifyToken, getMyTransactions);
 // PENTING: harus di atas /:id agar Express tidak mengira 'summary' adalah sebuah ID
 router.get('/summary', verifyToken, getSummary);
 
-// GET /api/transactions — fetch all transaction history (accessible by all authenticated users)
-router.get('/', verifyToken, getAllTransactions);
+// GET /api/transactions — seluruh riwayat transaksi (admin only)
+router.get('/', verifyToken, isAdmin, getAllTransactions);
 
-// POST /api/transactions/:id/return — proses pengembalian langsung oleh admin (tanpa scan QR)
-// body: { kondisi: 'baik' | 'rusak' | 'hilang', keterangan: string }
-router.post('/:id/return', verifyToken, processReturn);
+// POST /api/transactions/:id/return — proses pengembalian langsung oleh admin (wajib foto bukti)
+router.post('/:id/return', verifyToken, isAdmin, upload.single('foto'), processAndUploadImage, processReturn);
 
-// PATCH /api/transactions/:id/status — update transaction status (admin only, checked in controller)
+// PATCH /api/transactions/:id/status — update status transaksi (admin only)
 // body: { status: 'dipinjam' | 'selesai' }
-router.patch('/:id/status', verifyToken, updateTransactionStatus);
+router.patch('/:id/status', verifyToken, isAdmin, updateTransactionStatus);
 
 export default router;

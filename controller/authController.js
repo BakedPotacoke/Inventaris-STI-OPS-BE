@@ -60,7 +60,7 @@ export const login = async (req, res) => {
 
 export const register = async (req, res) => {
     try {
-        const { nama_lengkap, email, password, role } = req.body;
+        const { nama_lengkap, email, password } = req.body;
 
         // Validasi: field wajib diisi
         if (!nama_lengkap || !email || !password) {
@@ -92,7 +92,8 @@ export const register = async (req, res) => {
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        const userRole = role === 'admin' ? 'admin' : 'pegawai';
+        // Registrasi publik selalu menetapkan role 'pegawai' (abaikan role dari request body)
+        const userRole = 'pegawai';
 
         // Simpan ke database
         await User.create({
